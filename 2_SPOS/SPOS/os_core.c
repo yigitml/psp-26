@@ -136,8 +136,13 @@ void os_init(void) {
  */
 void os_errorPStr(const char *str) {
 	//Betriebssystem vorlaufig anhalten = das 7. Bit (MSB) im Statusregister (SREG) deaktivieren
+	
+	//MSB vor Anhalten speichern
     uint8_t oldSiebteBit = (SREG & 0b10000000);
+	//deaktivieren
 	SREG &= 0b01111111;
+	
+	// Error auf LCD geben
 	lcd_clear();
 	lcd_writeErrorProgString(str);
 	
@@ -149,6 +154,7 @@ void os_errorPStr(const char *str) {
 			break;
 		}
 	}
+	
 	// 7. Bit des SREG zum gleichen Zustand wie vor
 	SREG |= oldSiebteBit;
 }

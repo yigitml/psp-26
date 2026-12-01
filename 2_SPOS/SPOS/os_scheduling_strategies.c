@@ -52,11 +52,15 @@ void os_resetProcessSchedulingInformation(ProcessID id) {
  */
 ProcessID os_Scheduler_Even(const Process processes[], ProcessID current) {
 	for (uint8_t i = 1; i <= MAX_NUMBER_OF_PROCESSES; i++) {
+		// Set candidate as the next process after current, get the % if current+i >= available process count
 		ProcessID candidate = (current+i) % MAX_NUMBER_OF_PROCESSES;
+		
+		// Select process if READY && not idle
 		if (processes[candidate].state == OS_PS_READY && candidate != 0) {
 			return candidate;
 		}
 	}
+	// Return idle if there are no READY processes
 	return 0;
 }
 
@@ -69,14 +73,18 @@ ProcessID os_Scheduler_Even(const Process processes[], ProcessID current) {
  *  \return The next process to be executed determined on the basis of the random strategy.
  */
 ProcessID os_Scheduler_Random(const Process processes[], ProcessID current) {
+	// Variable to count amount of READY processes
 	uint16_t readyAmount = 0;
 	for (uint8_t i = 1; i < MAX_NUMBER_OF_PROCESSES; i++){
 		if (processes[i].state == OS_PS_READY) {readyAmount++;}
 	}
+	// Return idle if there are no READY processes
 	if (readyAmount == 0) {return 0;}
 	
+	// For randomness, get the predefined random number and take the % with readyAmount
 	uint16_t target = rand() % readyAmount;
 	
+	// Decrement target until 0, jumping through ready processes
 	for (uint8_t i = 1; i < MAX_NUMBER_OF_PROCESSES; i++) {
 		if (processes[i].state == OS_PS_READY) {
 			if (target == 0) {return i;}

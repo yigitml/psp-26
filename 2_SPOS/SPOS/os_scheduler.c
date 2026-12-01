@@ -64,20 +64,29 @@ __attribute__((naked));
  *  the processor to that process.
  */
 ISR(TIMER2_COMPA_vect) {
+	// 2. Sichern des Laufzeitkontextes des aktuellen Prozesses auf dessen Prozessstack
 	saveContext();
+	// 3. Sichern des Stackpointers fur den Prozessstack des aktuellen Prozesses.
 	os_processes[currentProc].sp.as_int = SP;
-	
+	//4. Setzen des SP-Registers auf den Scheduler-Stack.
 	SP = BOTTOM_OF_ISR_STACK;
+	
+	// Uberprufung der Tasten nach Schritt 4 und vor Schritt 5
+	// Taskmanager aufgerufen werden, wenn Enter + ESC gleichzeitig
+	if ((os_getInput() & 0b00001001) == 0b00001001) {
+		os_waitForNoInput();
+		//Aufruf Funktion des Taskmanagers
+		os_taskManMain();
+	}
+	
+	// 5. Setzen des Prozesszustandes des aktuellen Prozesses auf OS_PS_READY
+	if (os_processes[currentProc].state == OS_PS_RUNNING) {
+		os_processes[currentProc].state = OS_PS_READY;
+	}
+	
+	//Checksum vorher
 	os_processes[currentProc].checksum = os_getStackChecksum(currentProc);
 	
-	 if ((os_getInput() & 0b00001001) == 0b00001001) {
-		 os_waitForNoInput();
-		 os_taskManMain();
-	 }
-	 
-	 if (os_processes[currentProc].state == OS_PS_RUNNING) {
-		 os_processes[currentProc].state = OS_PS_READY;
-	 }
 	
 	switch (currentStrategy) {
 		case OS_SS_EVEN:
@@ -99,12 +108,18 @@ ISR(TIMER2_COMPA_vect) {
 			break;
 	}
 	
-	 if (os_processes[currentProc].checksum != os_getStackChecksum(currentProc)) {
-		 os_error("Stack inconsistent");
-	 }
+	// Checksum nachher, Error falls vorher != nachher
+	if (os_processes[currentProc].checksum != os_getStackChecksum(currentProc)) {
+		os_error("Stack inconsistent");
+	}
 	
+	// 7. Setzen des Prozesszustandes des fortzusetzenden Prozesses auf OS_PS_RUNNING.
 	os_processes[currentProc].state = OS_PS_RUNNING;
+	
+	// 8. Wiederherstellen des Stackpointers 
 	SP = os_processes[currentProc].sp.as_int;
+	
+	// 9. Wiederherstellen des Laufzeitkontextes durch Assemblermakro restoreContext()
 	restoreContext();
 }
 
@@ -137,47 +152,55 @@ void idle(void){
 ProcessID os_exec(Program *program, Priority priority) {
 	os_enterCriticalSection();
 	
-	
+	// Invalid falls program = NULL
     if (program == NULL){ 
 		os_leaveCriticalSection();
 		return INVALID_PROCESS;
 	} 
 	
+	//Finde nachster freier Index
     ProcessID nextEmptyIndex = 0;
     while (nextEmptyIndex < MAX_NUMBER_OF_PROCESSES && os_processes[nextEmptyIndex].state != OS_PS_UNUSED){
 		nextEmptyIndex++;
 	}
 	
+	// Invalid falls keiner freier Index
 	if (nextEmptyIndex == MAX_NUMBER_OF_PROCESSES) {
 		os_leaveCriticalSection();
 		return INVALID_PROCESS;
 	}
-		
-            os_processes[nextEmptyIndex].program = program;
-            os_processes[nextEmptyIndex].priority = priority;
+	
+	//Setze Stackpointer als höchste Position im Stack
+	os_processes[nextEmptyIndex].sp.as_int = PROCESS_STACK_BOTTOM(nextEmptyIndex);
+	
+	// Programmadresse als uint16t, damit es im Speicherplatz gespeichert werden kann
+	uint16_t progAdress = (uint16_t) program;
+	// Jede Speicherstelle nur 8 Bits => in zwei teilen
+	uint8_t lowBits = (uint8_t) progAdress;
+	uint8_t highBits = (uint8_t) (progAdress >> 8);
+	
+	//Setze Adresse des Programms im Speicherplatz 
+	*os_processes[nextEmptyIndex].sp.as_ptr = lowBits;
+	 os_processes[nextEmptyIndex].sp.as_ptr--;
+	*os_processes[nextEmptyIndex].sp.as_ptr = highBits;
+	os_processes[nextEmptyIndex].sp.as_ptr--;
+	
+	// Init 32 Prozessorregistern + SREG als 0
+	for (int i = 1; i <= 33; i++) {
+		*os_processes[nextEmptyIndex].sp.as_ptr = 0;
+		os_processes[nextEmptyIndex].sp.as_ptr--;
+	}
 
-			
-			os_processes[nextEmptyIndex].sp.as_int = PROCESS_STACK_BOTTOM(nextEmptyIndex);
-			uint16_t progAdress = (uint16_t) program;
-			
-			 // Jede Speicherstelle nur 8 Bits => in zwei teilen
-			 uint8_t lowBits = (uint8_t) progAdress;
-			 uint8_t highBits = (uint8_t) (progAdress >> 8);
-			 
-			 *os_processes[nextEmptyIndex].sp.as_ptr = lowBits;
-			 os_processes[nextEmptyIndex].sp.as_ptr--;
-			 *os_processes[nextEmptyIndex].sp.as_ptr = highBits;
-			 os_processes[nextEmptyIndex].sp.as_ptr--;
-			 
-			 for (int i = 1; i <= 33; i++) {
-				 *os_processes[nextEmptyIndex].sp.as_ptr = 0;
-				 os_processes[nextEmptyIndex].sp.as_ptr--;
-			 }
-
-			os_processes[nextEmptyIndex].checksum = os_getStackChecksum(nextEmptyIndex);
-			os_processes[nextEmptyIndex].state = OS_PS_READY;
-			os_leaveCriticalSection();
-			return nextEmptyIndex;
+	// Uberprufe CheckSum nach init von sp
+	os_processes[nextEmptyIndex].checksum = os_getStackChecksum(nextEmptyIndex);
+	
+	// Setze die Attribute
+	os_processes[nextEmptyIndex].program = program;
+	os_processes[nextEmptyIndex].priority = priority;
+	os_processes[nextEmptyIndex].state = OS_PS_READY;
+	
+	os_leaveCriticalSection();
+	return nextEmptyIndex;
 			 
 }
 
@@ -187,10 +210,12 @@ ProcessID os_exec(Program *program, Priority priority) {
  *  applications.
  */
 void os_startScheduler(void) {
+	// currentProc = idle
 	currentProc = 0;
 	os_processes[currentProc].state = OS_PS_RUNNING;
 	//3. Setzen des Stackpointers auf den Prozessstack des Leerlaufprozesses.
 	SP = os_processes[currentProc].sp.as_int;
+	// 4. Sprung in den Leerlaufprozess mit restoreContext() (s. 21)
 	restoreContext();
 	
 }
@@ -200,11 +225,16 @@ void os_startScheduler(void) {
  *  initialize its internal data-structures and register.
  */
 void os_initScheduler(void){
+	// Setze alle Prozesse auf OS_PS_UNUSED inkl. idle
 	for (ProcessID i = 0; i < MAX_NUMBER_OF_PROCESSES; i++){
 		os_processes[i].state = OS_PS_UNUSED;
 	}
+	
+	// idle nicht im autostart, allein ausfuhren
 	os_exec(idle, DEFAULT_PRIORITY);
 	
+	// Setze pointer node als head von autostart
+	// Falls node != NULL => exec program im node mit DEFAULT_PRIORITY, dann zum nachsten node
 	for (struct program_linked_list_node *node = autostart_head; node != NULL; node = node->next) {
 		os_exec(node->program, DEFAULT_PRIORITY);
 	}
@@ -258,8 +288,11 @@ SchedulingStrategy os_getSchedulingStrategy(void) {
 void os_enterCriticalSection(void) {
 	uint8_t gieb = (SREG & 0b10000000);
 	SREG &= 0b01111111;
+	
 	if (criticalSectionCount == 255) { os_error("Overflow Fehler!");}
 	else {criticalSectionCount++;}
+		
+	// Um den Scheduler in der Funktion os_enterCriticalSection zu deaktivieren
 	TIMSK2 &= ~(1 << (OCIE2A));
 	SREG |= gieb;
 	
@@ -274,8 +307,10 @@ void os_enterCriticalSection(void) {
 void os_leaveCriticalSection(void){
 	uint8_t gieb = (SREG & 0b10000000);
 	SREG &= 0b01111111;
+	
 	if (criticalSectionCount == 0) { os_error("Underflow Fehler!");}
 	else {criticalSectionCount--;}
+		
 	if (criticalSectionCount == 0){TIMSK2 |= (1 << (OCIE2A));} 
 	SREG |= gieb;
 }
@@ -288,13 +323,18 @@ void os_leaveCriticalSection(void){
  */
 StackChecksum os_getStackChecksum(ProcessID pid) {
 	StackChecksum stackCheckSum = 0;
+	//kleinste (nachste) freie Position
 	uint8_t *localPtr = os_processes[pid].sp.as_ptr;
+	
+	// Inkrementierem zur ersten kleinsten belegten Position
 	localPtr++;
 	
+	// XOR mit jeder belegten Position bis nach dem PROCESS_STACK_BOTTOM
 	for (; ((uint16_t) localPtr) <= PROCESS_STACK_BOTTOM(pid); localPtr++) {
 		 //check Sum mit XOR
 		stackCheckSum = stackCheckSum ^ *localPtr;
 
 	}
+	// Endergebnis ist die Prüfsumme
     return stackCheckSum;
 }
