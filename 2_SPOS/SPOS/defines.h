@@ -30,7 +30,7 @@
 //----------------------------------------------------------------------------
 
 //! The current id of the exercise (this must be changed every two weeks).
-#define VERSUCH 2
+#define VERSUCH 3
 
 //----------------------------------------------------------------------------
 // System constants
@@ -83,6 +83,20 @@
 
 //! The bottom of the memory chunk with number PID.
 #define PROCESS_STACK_BOTTOM(PID) (BOTTOM_OF_PROCS_STACK - ((PID)*STACK_SIZE_PROC))
+
+
+
+//----------------------------------------------------------------------------
+// Heap constants
+//----------------------------------------------------------------------------
+
+#define HEAPOFFSET 250
+
+#define HEAPSIZE ((AVR_MEMORY_SRAM / 2) - HEAPOFFSET)
+
+#define ALLOCATION_TABLE (HEAPSIZE / 3)
+
+#define USE_TABLE (ALLOCATION_TABLE * 2)
 
 
 #endif

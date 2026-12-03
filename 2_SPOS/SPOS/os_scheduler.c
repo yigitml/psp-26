@@ -199,6 +199,9 @@ ProcessID os_exec(Program *program, Priority priority) {
 	os_processes[nextEmptyIndex].priority = priority;
 	os_processes[nextEmptyIndex].state = OS_PS_READY;
 	
+	// Setze SchedulingInfo zurück
+	os_resetProcessSchedulingInformation(nextEmptyIndex);
+	
 	os_leaveCriticalSection();
 	return nextEmptyIndex;
 			 
@@ -267,6 +270,7 @@ ProcessID os_getCurrentProc(void) {
  */
 void os_setSchedulingStrategy(SchedulingStrategy strategy){
 	currentStrategy = strategy;
+	os_resetSchedulingInformation(strategy);
 }
 
 /*!

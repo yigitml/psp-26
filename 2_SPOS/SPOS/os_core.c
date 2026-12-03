@@ -5,6 +5,8 @@
 #include "os_input.h"
 #include "util.h"
 
+#include "os_mem_drivers.h"
+
 #include <avr/interrupt.h>
 #include <avr/wdt.h>
 #include <stdio.h>
@@ -13,6 +15,9 @@ void os_initScheduler(void);
 
 // variable for saving the original MCUSR so that we can examine it later
 uint8_t savedMCUSR __attribute__((section(".noinit")));
+
+// external variable for start of heap
+extern uint8_t const __heap_start;
 
 /*! \file
  *
@@ -119,10 +124,16 @@ void os_init(void) {
     lcd_init();
     stdout = lcdout;
     stderr = lcdout;
+	
+	//Check if heap_start is correct
+	if ((uint16_t)&__heap_start > (AVR_SRAM_START + HEAPOFFSET)) {os_error("Heap Start Error");}
 
     lcd_writeProgString(PSTR("Booting SPOS ..."));
     os_checkResetSource(OS_ALLOWED_RESET_SOURCES);
     delayMs(DEFAULT_OUTPUT_DELAY * 20);
+
+	intSRAM->init();
+
 
     os_initScheduler();
 

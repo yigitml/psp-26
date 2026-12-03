@@ -18,6 +18,8 @@ The file contains five strategies:
 #include <stdlib.h>
 
 
+SchedulingInformation schedulingInfo;
+
 /*!
  *  Reset the scheduling information for a specific strategy
  *  This is only relevant for RoundRobin and InactiveAging
@@ -26,7 +28,21 @@ The file contains five strategies:
  *  \param strategy  The strategy to reset information for
  */
 void os_resetSchedulingInformation(SchedulingStrategy strategy) {
-    // This is optional in Versuch 2
+    switch (strategy) {
+		case OS_SS_ROUND_ROBIN:
+			schedulingInfo.timeSlice = os_processes[currentProc].priority;
+			break;
+			
+		case OS_SS_INACTIVE_AGING:
+			for (uint8_t i = 0; i < MAX_NUMBER_OF_PROCESSES; i++)
+			{
+				schedulingInfo.age[i] = 0;
+			}
+			break;
+			
+		default:
+			return;
+    }
 }
 
 /*!
@@ -37,7 +53,7 @@ void os_resetSchedulingInformation(SchedulingStrategy strategy) {
  *  \param id  The process slot to erase state for
  */
 void os_resetProcessSchedulingInformation(ProcessID id) {
-    // This is optional in Versuch 2
+    schedulingInfo.age[id] = 0;
 }
 
 /*!
@@ -108,7 +124,18 @@ ProcessID os_Scheduler_Random(const Process processes[], ProcessID current) {
  */
 ProcessID os_Scheduler_RoundRobin(const Process processes[], ProcessID current) {
     // This is optional in Versuch 2
-    return 0;
+	
+	// Check if start with 0 or priority
+    if (schedulingInfo.timeSlice == 0) {
+		ProcessID proc = os_Scheduler_Even(processes, current);
+		schedulingInfo.timeSlice = processes[proc].priority;
+		return proc;
+	}
+	else if (schedulingInfo.timeSlice > 0){
+		schedulingInfo.timeSlice--;
+		return current;
+	}
+	else {return INVALID_PROCESS;}
 }
 
 /*!
@@ -124,7 +151,35 @@ ProcessID os_Scheduler_RoundRobin(const Process processes[], ProcessID current) 
  */
 ProcessID os_Scheduler_InactiveAging(const Process processes[], ProcessID current) {
     // This is optional in Versuch 2
-    return 0;
+	uint8_t maxAge = 0;
+	ProcessID maxAgeProc[MAX_NUMBER_OF_PROCESSES];
+	uint8_t count = 0;
+	
+	for (uint8_t i = 0; i < MAX_NUMBER_OF_PROCESSES; i++)
+	{
+		schedulingInfo.age[i] += processes[i].priority;
+		if (schedulingInfo.age[i] > maxAge) {
+			maxAgeProc = {};
+			maxAgeProc[0] = i; 
+			count = 1;
+		}
+		
+		else if (schedulingInfo.age[i] == maxAge){
+			maxAgeProc[count] = i;
+		}
+	}
+	
+	if (count == 1){
+		return maxAgeProc[0];
+	}
+	
+	ProcessID currentMaxPrioProc = 0;
+	for (uint8_t i = 0; i < count; i++)	{
+		if (processes[maxAgeProc[i]]->priority > processes[currentMaxPrioProc].priority){
+			currentMaxPrioProc = maxAgeProc[i];
+		}
+	}
+	
 }
 
 /*!
@@ -137,6 +192,11 @@ ProcessID os_Scheduler_InactiveAging(const Process processes[], ProcessID curren
  *  \return The next process to be executed, determined based on the run-to-completion strategy.
  */
 ProcessID os_Scheduler_RunToCompletion(const Process processes[], ProcessID current) {
-    // This is optional in Versuch 2
-    return 0;
+    if (processes[current].state == OS_PS_READY)
+    {
+		return current;
+    }
+    else {
+		return os_Scheduler_Even(processes, current);
+	}
 }
