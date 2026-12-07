@@ -174,7 +174,7 @@ ProcessID os_exec(Program *program, Priority priority) {
 	os_processes[nextEmptyIndex].sp.as_int = PROCESS_STACK_BOTTOM(nextEmptyIndex);
 	
 	// Programmadresse als uint16t, damit es im Speicherplatz gespeichert werden kann
-	uint16_t progAdress = (uint16_t) program;
+	uint16_t progAdress = (uint16_t) os_dispatcher;
 	// Jede Speicherstelle nur 8 Bits => in zwei teilen
 	uint8_t lowBits = (uint8_t) progAdress;
 	uint8_t highBits = (uint8_t) (progAdress >> 8);
@@ -341,4 +341,48 @@ StackChecksum os_getStackChecksum(ProcessID pid) {
 	}
 	// Endergebnis ist die Prüfsumme
     return stackCheckSum;
+}
+
+
+
+bool os_kill(ProcessID pid) {
+	os_enterCriticalSection();
+	if (pid == 0 || pid >= MAX_NUMBER_OF_PROCESSES) {
+		os_leaveCriticalSection();
+		return false;
+	} else if (os_processes[pid].state == OS_PS_UNUSED) {
+		os_leaveCriticalSection();
+		return false;
+		
+		
+	} else {
+		os_processes[pid].state = OS_PS_UNUSED;
+		// eigenen Terminierung
+		if (os_getCurrentProc() == pid) {
+			SREG &= 0b01111111;
+			while (criticalSectionCount != 0) {os_leaveCriticalSection();}
+			// Activate Timer -> ISR switches to next Process
+			TIMER2_COMPA_vect();
+			// Cant return because return address of os_kill is on the process stack of killed process
+			// Process switch works additionally as a return, but just in case
+			return true;
+		//Terminierung eines anderen Prozesses
+		} else {
+			os_leaveCriticalSection();
+			return true;
+		}
+	}
+}
+
+
+
+void os_dispatcher(void) {
+	ProcessID activeProcessID = os_getCurrentProc();
+	Program *activeProgram = os_processes[activeProcessID].program;
+	activeProgram();
+	os_kill(activeProcessID);
+	
+	// os_dispatcher should be never exited, but this should be guaranteed through os_kill
+	// Endless loop just in case
+	while (1) {}
 }

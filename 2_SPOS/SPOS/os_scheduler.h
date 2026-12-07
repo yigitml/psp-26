@@ -65,4 +65,12 @@ void os_enterCriticalSection(void);
 //! Leaves a critical code section
 void os_leaveCriticalSection(void);
 
+
+//----------------------------------------------------------------------------
+// Termination management
+//----------------------------------------------------------------------------
+bool os_kill(ProcessID pid);
+
+void os_dispatcher(void);
+
 #endif

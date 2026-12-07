@@ -6,6 +6,7 @@
 #include "util.h"
 
 #include "os_mem_drivers.h"
+#include "os_memheap_drivers.h"
 
 #include <avr/interrupt.h>
 #include <avr/wdt.h>
@@ -133,6 +134,7 @@ void os_init(void) {
     delayMs(DEFAULT_OUTPUT_DELAY * 20);
 
 	intSRAM->init();
+	os_initHeaps();
 
 
     os_initScheduler();
