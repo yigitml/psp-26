@@ -11,17 +11,21 @@
 
 #include "os_core.h"
 #include "defines.h"
-#include "lcd.h"
-#include "os_input.h"
-#include "util.h"
 #include "os_scheduler.h"
 
 #include "os_memheap_drivers.h"
 #include "os_mem_drivers.h"
+#include "os_memory_strategies.h"
 
-#include <avr/interrupt.h>
-#include <avr/wdt.h>
-#include <stdio.h>
+#include <stdint.h>
+
+
+
+MemAddr os_malloc(Heap *heap, uint16_t size);
+
+void os_free(Heap *heap, MemAddr addr);
+
+uint16_t os_getChunkSize(Heap const* heap, MemAddr addr);
 
 size_t os_getMapSize(Heap const* heap);
 size_t os_getUseSize(Heap const* heap);

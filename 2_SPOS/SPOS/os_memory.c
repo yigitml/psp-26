@@ -9,18 +9,13 @@
 
 #include "os_core.h"
 #include "defines.h"
-#include "lcd.h"
-#include "os_input.h"
-#include "util.h"
 #include "os_scheduler.h"
 
 #include "os_memheap_drivers.h"
 #include "os_mem_drivers.h"
+#include "os_memory_strategies.h"
 
-
-#include <avr/interrupt.h>
-#include <avr/wdt.h>
-#include <stdio.h>
+#include <stdint.h>
 
 MemAddr os_malloc(Heap *heap, uint16_t size) {
 	if (heap == NULL){return 0;}
@@ -94,8 +89,13 @@ MemAddr os_malloc(Heap *heap, uint16_t size) {
 
 
 void os_free(Heap* heap, MemAddr addr) {
-	if (heap == NULL){return;}
-	if (addr < os_getUseStart(heap) || addr >= (os_getUseStart(heap) + os_getUseSize(heap))){
+	if (heap == NULL){
+		os_error("Invalid heap");
+		return;
+	}
+	
+	if (addr < os_getUseStart(heap) || addr >= (os_getUseStart(heap) + os_getUseSize(heap))) {
+		os_error("Invalid address");
 		return;
 	}
 
@@ -128,8 +128,9 @@ void os_free(Heap* heap, MemAddr addr) {
 		offset--;
 	}
 
-	//Return if nibble is empty
+	//Return if nibble = empty
 	if (nibbleValue == 0){
+		os_error("Already free memory");
 		os_leaveCriticalSection();
 		return;
 	}
@@ -270,5 +271,7 @@ AllocStrategy os_getAllocationStrategy(Heap const* heap ){
 }
 
 void os_setAllocationStrategy(Heap *heap, AllocStrategy allocStrat) {
+	os_enterCriticalSection();
 	heap->strategy = allocStrat;
+	os_leaveCriticalSection();
 }

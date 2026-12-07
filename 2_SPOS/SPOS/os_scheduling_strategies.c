@@ -30,7 +30,7 @@ SchedulingInformation schedulingInfo;
 void os_resetSchedulingInformation(SchedulingStrategy strategy) {
     switch (strategy) {
 		case OS_SS_ROUND_ROBIN:
-			schedulingInfo.timeSlice = os_processes[currentProc].priority;
+			schedulingInfo.timeSlice = os_getProcessSlot(os_getCurrentProc())->priority;
 			break;
 			
 		case OS_SS_INACTIVE_AGING:
@@ -123,21 +123,21 @@ ProcessID os_Scheduler_Random(const Process processes[], ProcessID current) {
  *  \return The next process to be executed determined on the basis of the round robin strategy.
  */
 ProcessID os_Scheduler_RoundRobin(const Process processes[], ProcessID current) {
-    // This is optional in Versuch 2
+	if (schedulingInfo.timeSlice > 0) {
+		schedulingInfo.timeSlice--;
+	}
 	
-	// Check if start with 0 or priority
-    if (schedulingInfo.timeSlice == 0) {
+	// Neuen Prozess wählen, falls:
+	// - Zeitscheibe abgelaufen
+	if (schedulingInfo.timeSlice == 0 || processes[current].state != OS_PS_READY || current == 0) {
 		ProcessID proc = os_Scheduler_Even(processes, current);
 		schedulingInfo.timeSlice = processes[proc].priority;
 		return proc;
 	}
-	else if (schedulingInfo.timeSlice > 0){
-		schedulingInfo.timeSlice--;
+	else {
 		return current;
 	}
-	else {return INVALID_PROCESS;}
 }
-
 /*!
  *  This function realizes the inactive-aging strategy. In this strategy a process specific integer ("the age") is used to determine
  *  which process will be chosen. At first, the age of every waiting process is increased by its priority. After that the oldest
@@ -150,37 +150,48 @@ ProcessID os_Scheduler_RoundRobin(const Process processes[], ProcessID current) 
  *  \return The next process to be executed, determined based on the inactive-aging strategy.
  */
 ProcessID os_Scheduler_InactiveAging(const Process processes[], ProcessID current) {
-    // This is optional in Versuch 2
-	uint8_t maxAge = 0;
+	Age maxAge = 0;
 	ProcessID maxAgeProc[MAX_NUMBER_OF_PROCESSES];
 	uint8_t count = 0;
 	
-	for (uint8_t i = 0; i < MAX_NUMBER_OF_PROCESSES; i++)
-	{
+	for (uint8_t i = 1; i < MAX_NUMBER_OF_PROCESSES; i++) {
+		if (processes[i].state != OS_PS_READY) {continue;}
+			
 		schedulingInfo.age[i] += processes[i].priority;
-		if (schedulingInfo.age[i] > maxAge) {
-			maxAgeProc = {};
-			maxAgeProc[0] = i; 
+		
+		if (count == 0 || schedulingInfo.age[i] > maxAge) {
+			maxAge = schedulingInfo.age[i];  
+			maxAgeProc[0] = i;
 			count = 1;
 		}
-		
-		else if (schedulingInfo.age[i] == maxAge){
+		else if (schedulingInfo.age[i] == maxAge) {
 			maxAgeProc[count] = i;
+			count++;                          
 		}
 	}
 	
-	if (count == 1){
-		return maxAgeProc[0];
-	}
+	if (count == 0) {return 0;}
 	
-	ProcessID currentMaxPrioProc = 0;
-	for (uint8_t i = 0; i < count; i++)	{
-		if (processes[maxAgeProc[i]]->priority > processes[currentMaxPrioProc].priority){
-			currentMaxPrioProc = maxAgeProc[i];
-		}
-	}
 	
+    // Bei gleichem Alter: höchste Priorität
+    // Bei gleicher Priorität: kleinste PID (maxAgeProc ist aufsteigend, nur bei > ersetzen)
+    ProcessID currentMaxPrioProc = maxAgeProc[0];
+    for (uint8_t i = 1; i < count; i++) {
+	    if (processes[maxAgeProc[i]].priority > processes[currentMaxPrioProc].priority) {
+		    currentMaxPrioProc = maxAgeProc[i];
+	    }
+    }
+	
+    schedulingInfo.age[currentMaxPrioProc] = 0;
+	
+	//current is not used, to avoid warnings
+	current = current;
+	
+    return currentMaxPrioProc;
 }
+	
+	
+	
 
 /*!
  *  This function realizes the run-to-completion strategy.
@@ -192,7 +203,7 @@ ProcessID os_Scheduler_InactiveAging(const Process processes[], ProcessID curren
  *  \return The next process to be executed, determined based on the run-to-completion strategy.
  */
 ProcessID os_Scheduler_RunToCompletion(const Process processes[], ProcessID current) {
-    if (processes[current].state == OS_PS_READY)
+    if (current != 0 && processes[current].state == OS_PS_READY)
     {
 		return current;
     }

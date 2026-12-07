@@ -269,8 +269,10 @@ ProcessID os_getCurrentProc(void) {
  *  \param strategy The strategy that will be used after the function finishes.
  */
 void os_setSchedulingStrategy(SchedulingStrategy strategy){
+	os_enterCriticalSection();
 	currentStrategy = strategy;
 	os_resetSchedulingInformation(strategy);
+	os_leaveCriticalSection();
 }
 
 /*!

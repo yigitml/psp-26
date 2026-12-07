@@ -5,16 +5,10 @@
  *  Author: QP
  */ 
 #include "os_mem_drivers.h"
-
 #include "os_core.h"
 #include "defines.h"
-#include "lcd.h"
-#include "os_input.h"
-#include "util.h"
 
-#include <avr/interrupt.h>
-#include <avr/wdt.h>
-#include <stdio.h>
+#include <stdint.h>
 
 static void initSRAM_internal(void) { }
  

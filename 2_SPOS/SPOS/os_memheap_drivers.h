@@ -11,15 +11,9 @@
 
 #include "os_core.h"
 #include "defines.h"
-#include "lcd.h"
-#include "os_input.h"
-#include "util.h"
 
 #include "os_mem_drivers.h"
-
-#include <avr/interrupt.h>
-#include <avr/wdt.h>
-#include <stdio.h>
+#include <stddef.h>
 
 typedef enum {
 	OS_MEM_FIRST, 
@@ -30,15 +24,20 @@ typedef enum {
 	} AllocStrategy;
 
 typedef struct Heap {
-	MemDriver *driver;
-	MemAddr mapStart;
-	MemAddr useStart;
-	size_t mapSize;
-	size_t useSize;
+	MemDriver *const driver;
+	const MemAddr mapStart;
+	const MemAddr useStart;
+	const size_t mapSize;
+	const size_t useSize;
 	AllocStrategy strategy;
-	char *name;
+	const char *name;
 	} Heap;
 
+void os_initHeaps(void);
+
+uint8_t os_getHeapListLength(void);
+
+Heap *os_lookupHeap(uint8_t index);
 
 extern Heap intHeap__;
 

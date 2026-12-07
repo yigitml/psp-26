@@ -8,14 +8,9 @@
 
 #include "os_core.h"
 #include "defines.h"
-#include "lcd.h"
-#include "os_input.h"
-#include "util.h"
-#include "os_scheduler.h"
 
-#include <avr/interrupt.h>
-#include <avr/wdt.h>
-#include <stdio.h>
+#include "os_mem_drivers.h"
+#include <stddef.h>
 
 Heap intHeap__ = {
 	.driver = intSRAM,

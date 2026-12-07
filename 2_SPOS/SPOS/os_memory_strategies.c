@@ -8,19 +8,12 @@
 
 #include "os_core.h"
 #include "defines.h"
-#include "lcd.h"
-#include "os_input.h"
-#include "util.h"
 #include "os_scheduler.h"
-#include "defines.h"
 
 #include "os_memheap_drivers.h"
 #include "os_mem_drivers.h"
 
-
-#include <avr/interrupt.h>
-#include <avr/wdt.h>
-#include <stdio.h>
+#include <stdint.h>
 
 MemAddr os_Memory_FirstFit(Heap *heap, size_t size) {
 	if (size == 0) {return 0;}

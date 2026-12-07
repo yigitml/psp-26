@@ -11,13 +11,8 @@
 
 #include "os_core.h"
 #include "defines.h"
-#include "lcd.h"
-#include "os_input.h"
-#include "util.h"
 
-#include <avr/interrupt.h>
-#include <avr/wdt.h>
-#include <stdio.h>
+#include <stdint.h>
 
 // Adress of the memory
 typedef uint16_t MemAddr;
