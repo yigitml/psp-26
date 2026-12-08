@@ -39,8 +39,10 @@ uint8_t os_getHeapListLength(void);
 
 Heap *os_lookupHeap(uint8_t index);
 
+// Defined in os_memheap_drivers.c 
 extern Heap intHeap__;
 
+// intHeap = address of intHeap__
 #define intHeap (&intHeap__)
 
 #endif /* OS_MEMHEAP_DRIVERS_H_ */

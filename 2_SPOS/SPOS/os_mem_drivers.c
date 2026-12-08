@@ -10,12 +10,15 @@
 
 #include <stdint.h>
 
+// No need to init SRAM
 static void initSRAM_internal(void) { }
  
+// returns value in addr
 static MemValue readSRAM_internal(MemAddr addr){
 	return *((MemValue *)addr);
 }
 
+// writes value into addr
 static void writeSRAM_internal(MemAddr addr, MemValue value){
 	*((MemValue *)addr) = value;
 }

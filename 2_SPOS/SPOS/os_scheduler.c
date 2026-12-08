@@ -348,26 +348,38 @@ StackChecksum os_getStackChecksum(ProcessID pid) {
 
 
 bool os_kill(ProcessID pid) {
+	// Enter crit. Section to prevent process switch
 	os_enterCriticalSection();
+	
+	// Check for valid PID
 	if (pid == 0 || pid >= MAX_NUMBER_OF_PROCESSES) {
 		os_leaveCriticalSection();
 		return false;
+	// Check if process is in use
 	} else if (os_processes[pid].state == OS_PS_UNUSED) {
 		os_leaveCriticalSection();
 		return false;
 		
 		
 	} else {
+		// Terminate process == set as UNUSED
 		os_processes[pid].state = OS_PS_UNUSED;
+		
 		// eigenen Terminierung
 		if (os_getCurrentProc() == pid) {
+			//Disable global interrupts to prevent issues
 			SREG &= 0b01111111;
+			
+			// Leave all critical sections to enable process switch
 			while (criticalSectionCount != 0) {os_leaveCriticalSection();}
+				
 			// Activate Timer -> ISR switches to next Process
 			TIMER2_COMPA_vect();
+			
 			// Cant return because return address of os_kill is on the process stack of killed process
 			// Process switch works additionally as a return, but just in case
 			return true;
+		
 		//Terminierung eines anderen Prozesses
 		} else {
 			os_leaveCriticalSection();
@@ -377,11 +389,12 @@ bool os_kill(ProcessID pid) {
 }
 
 
-
+// Abstraction between os_exec and process
 void os_dispatcher(void) {
 	ProcessID activeProcessID = os_getCurrentProc();
 	Program *activeProgram = os_processes[activeProcessID].program;
 	activeProgram();
+	
 	os_kill(activeProcessID);
 	
 	// os_dispatcher should be never exited, but this should be guaranteed through os_kill

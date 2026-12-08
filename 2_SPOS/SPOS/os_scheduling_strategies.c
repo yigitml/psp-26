@@ -123,17 +123,18 @@ ProcessID os_Scheduler_Random(const Process processes[], ProcessID current) {
  *  \return The next process to be executed determined on the basis of the round robin strategy.
  */
 ProcessID os_Scheduler_RoundRobin(const Process processes[], ProcessID current) {
+	// Decrease time at the start
 	if (schedulingInfo.timeSlice > 0) {
 		schedulingInfo.timeSlice--;
 	}
 	
-	// Neuen Prozess wählen, falls:
-	// - Zeitscheibe abgelaufen
+	// If timeSlice = 0 => new process with Even
 	if (schedulingInfo.timeSlice == 0 || processes[current].state != OS_PS_READY || current == 0) {
 		ProcessID proc = os_Scheduler_Even(processes, current);
 		schedulingInfo.timeSlice = processes[proc].priority;
 		return proc;
 	}
+	// else => continue with same process
 	else {
 		return current;
 	}

@@ -167,6 +167,7 @@ void os_free(Heap* heap, MemAddr addr) {
 
 
 uint16_t os_getChunkSize(Heap const* heap, MemAddr addr) {
+	// check if heap and addr are valid
 	if (heap == NULL){return 0;}
 	if (addr < os_getUseStart(heap) ||
 	addr >= (os_getUseStart(heap) + os_getUseSize(heap))){
@@ -178,7 +179,7 @@ uint16_t os_getChunkSize(Heap const* heap, MemAddr addr) {
 	MemAddr offset = (addr - os_getUseStart(heap));
 	MemAddr mapAddr = (os_getMapStart(heap) + (offset/2));
 	MemValue byteValue = heap->driver->read(mapAddr);
-	MemValue nibbleValue;
+	MemValue nibbleValue; 
 
 	//highNibble
 	if ((offset%2) == 0) {
@@ -217,7 +218,7 @@ uint16_t os_getChunkSize(Heap const* heap, MemAddr addr) {
 	}
 
 	//Check if PID is valid
-	if (nibbleValue == 0 || nibbleValue > 7){
+	if (nibbleValue == 0 || nibbleValue > (MAX_NUMBER_OF_PROCESSES-1)){
 		os_leaveCriticalSection();
 		return 0;
 	}

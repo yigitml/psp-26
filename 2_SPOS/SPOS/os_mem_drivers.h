@@ -33,8 +33,10 @@ typedef struct MemDriver
 	} MemDriver;
 
 
+// Defined in os_mem_drivers.c 
 extern MemDriver intSRAM__;
 
+// intSRAM = address of intSRAM__
 #define intSRAM (&intSRAM__)
 
 #endif /* OS_MEM_DRIVERS_H_ */
